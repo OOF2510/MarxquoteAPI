@@ -5,8 +5,9 @@ import (
 	"encoding/json"
 	"log"
 	"math/rand"
-	"net/http"
 	"os"
+
+	"github.com/gofiber/fiber/v3"
 )
 
 //go:embed quotes.json
@@ -38,20 +39,14 @@ func randomQuote() Quote {
 	return quotes[rand.Intn(len(quotes))]
 }
 
-func rootHandler(w http.ResponseWriter, r *http.Request) {
+func rootHandler(c fiber.Ctx) error {
 	q := randomQuote()
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	_, _ = w.Write([]byte(q.Text + " - " + q.Author))
+	c.Set(fiber.HeaderContentType, fiber.MIMETextPlainCharsetUTF8)
+	return c.SendString(q.Text + " - " + q.Author)
 }
 
-func quoteJSONHandler(w http.ResponseWriter, r *http.Request) {
-	b, err := json.Marshal(randomQuote())
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_, _ = w.Write(b)
+func quoteJSONHandler(c fiber.Ctx) error {
+	return c.JSON(randomQuote())
 }
 
 func main() {
@@ -60,12 +55,12 @@ func main() {
 		port = "3000"
 	}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /", rootHandler)
-	mux.HandleFunc("GET /getquotejson", quoteJSONHandler)
+	app := fiber.New()
+	app.Get("/", rootHandler)
+	app.Get("/getquotejson", quoteJSONHandler)
 
 	log.Printf("listening on :%s", port)
-	if err := http.ListenAndServe(":"+port, mux); err != nil {
+	if err := app.Listen(":" + port); err != nil {
 		log.Fatalf("server error: %v", err)
 	}
 }
